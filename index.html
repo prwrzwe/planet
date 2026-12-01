@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRAVITY PARKOUR</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+  
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    overflow: hidden; background: #050510; color: #fff;
+    font-family: 'Orbitron', sans-serif; touch-action: none;
+    -webkit-user-select: none; user-select: none;
+  }
+  #gameCanvas { 
+    display: block; 
+    position: fixed; 
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+  }
+  
+  .ui-layer {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
+    z-index: 2;
+  }
+  
+  .hud {
+    padding: 20px; display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .stat-box {
+    background: rgba(0, 0, 0, 0.6); border: 1px solid #0ff; padding: 10px 20px;
+    border-radius: 8px; backdrop-filter: blur(5px);
+  }
+  .planet-info {
+    font-size: 24px; font-weight: 900; color: #ff00ff;
+    text-transform: uppercase; letter-spacing: 2px;
+  }
+  .gravity-val { font-size: 14px; color: #aaa; }
+  
+  .formula-bar {
+    text-align: center; font-size: 18px; color: #ffff00;
+    margin-bottom: 20px; opacity: 0.8;
+  }
+
+  .overlay {
+    position: fixed; 
+    top: 0; left: 0; 
+    width: 100vw; height: 100vh;
+    background: rgba(0,0,0,0.9);
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center;
+    z-index: 10;
+    padding: 20px;
+  }
+  .hidden { display: none !important; }
+  
+  h1 {
+    font-size: 48px; 
+    background: linear-gradient(to right, #0ff, #f0f); -webkit-background-clip: text; color: transparent;
+    text-align: center; line-height: 1.1;
+    margin-bottom: 20px;
+  }
+  .btn {
+    margin-top: 30px; padding: 15px 40px; font-size: 20px; font-family: inherit;
+    background: #ff00ff; color: #fff; border: none; border-radius: 50px; cursor: pointer;
+    box-shadow: 0 0 20px #ff00ff;
+  }
+  
+  .meme-text {
+    font-size: 18px; color: #ccc; margin-top: 20px; font-style: italic; max-width: 500px; text-align: center;
+    line-height: 1.5;
+  }
+  
+  .fact-popup {
+    position: fixed; 
+    top: 20%; left: 50%; transform: translateX(-50%);
+    background: rgba(0, 255, 136, 0.95); 
+    color: #000; 
+    padding: 14px 28px;
+    border-radius: 20px; 
+    font-weight: bold; 
+    font-size: 16px;
+    opacity: 0; 
+    transition: opacity 0.4s ease;
+    z-index: 5;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+  }
+  .fact-popup.visible { opacity: 1; }
+  
+  .jump-indicator {
+    position: fixed; bottom: 30px; right: 30px;
+    background: rgba(0, 255, 255, 0.2); border: 2px solid #0ff;
+    padding: 10px 20px; border-radius: 10px;
+    font-size: 14px; color: #0ff;
+    opacity: 0; transition: opacity 0.1s;
+    z-index: 5;
+  }
+  .jump-indicator.active { opacity: 1; }
+
+  .planet-progress {
+    display: flex;
+    gap: 10px;
+    margin: 20px 0;
+  }
+  .planet-dot {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid #555;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    opacity: 0.3;
+    transition: all 0.3s;
+  }
+  .planet-dot.active {
+    opacity: 1;
+    border-color: #0ff;
+    box-shadow: 0 0 15px #0ff;
+  }
+  .planet-dot.completed {
+    opacity: 1;
+    border-color: #00ff88;
+    background: rgba(0, 255, 136, 0.2);
+  }
+
+  .victory-title {
+    font-size: 64px;
+    background: linear-gradient(to right, #ffd700, #ff00ff, #00ffff);
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+    margin: 20px 0;
+    max-width: 400px;
+  }
+  .stat-item {
+    background: rgba(0, 0, 0, 0.4);
+    padding: 15px;
+    border-radius: 10px;
+    border: 1px solid #5a3a8a;
+    text-align: center;
+  }
+  .stat-item-val {
+    font-size: 24px;
+    font-weight: 900;
+    color: #0ff;
+  }
+  .stat-item-lbl {
+    font-size: 11px;
+    color: #aaa;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 5px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="ui-layer">
+  <div class="hud">
+    <div class="stat-box">
+      <div class="planet-info" id="pName">ЗЕМЛЯ</div>
+      <div class="gravity-val">g = <span id="gVal">9.8</span> м/с²</div>
+    </div>
+    <div class="stat-box" style="text-align: right;">
+      <div style="font-size: 12px; color: #aaa;">МАССА (кг)</div>
+      <div style="font-size: 28px; font-weight: 900;" id="scoreVal">0</div>
+    </div>
+  </div>
+  <div class="formula-bar">Fтяж = m · g | Сила тяжести зависит от планеты!</div>
+</div>
+
+<div class="fact-popup" id="factPopup"></div>
+<div class="jump-indicator" id="jumpIndicator">⬆ JUMP!</div>
+
+<!-- START SCREEN -->
+<div class="overlay" id="startScreen">
+  <h1>GRAVITY<br>PARKOUR</h1>
+  <div class="planet-progress">
+    <div class="planet-dot">🌍</div>
+    <div class="planet-dot">🌙</div>
+    <div class="planet-dot">🔴</div>
+    <div class="planet-dot">🟠</div>
+  </div>
+  <p class="meme-text">
+    Пройди все 4 планеты!<br>
+    Каждые 500 очков — новая планета с другой гравитацией.<br>
+    Жми ПРОБЕЛ или тапай, чтобы прыгать.<br>
+    Собери как можно больше массы!
+  </p>
+  <button class="btn" id="startBtn">START MISSION</button>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div class="overlay hidden" id="endScreen">
+  <h1 style="color: #ff3860;">WASTED</h1>
+  <p class="meme-text" id="endMeme">Gravity check failed.</p>
+  <div class="stat-box" style="margin-top: 20px; text-align: center;">
+    <div style="font-size: 14px; color: #aaa;">ИТОГОВАЯ МАССА</div>
+    <div style="font-size: 36px; font-weight: 900; color: #0ff;" id="finalScore">0 кг</div>
+    <div style="font-size: 14px; color: #ff00ff; margin-top: 5px;" id="finalForce">Сила тяжести на Земле: 0 Н</div>
+    <div style="font-size: 12px; color: #888; margin-top: 8px; font-style: italic;" id="finalHint">Fтяж = m · g — масса та же, сила разная!</div>
+  </div>
+  <button class="btn" id="retryBtn">RETRY</button>
+</div>
+
+<!-- VICTORY SCREEN -->
+<div class="overlay hidden" id="victoryScreen">
+  <h1 class="victory-title">VICTORY!</h1>
+  <div class="planet-progress">
+    <div class="planet-dot completed">🌍</div>
+    <div class="planet-dot completed">🌙</div>
+    <div class="planet-dot completed">🔴</div>
+    <div class="planet-dot completed">🟠</div>
+  </div>
+  <p class="meme-text" id="victoryMeme">Ты — настоящий космический исследователь! 🚀</p>
+  <div class="stats-grid">
+    <div class="stat-item">
+      <div class="stat-item-val" id="victoryScore">0</div>
+      <div class="stat-item-lbl">Масса (кг)</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-item-val" id="victoryForce">0</div>
+      <div class="stat-item-lbl">Fтяж на Земле (Н)</div>
+    </div>
+  </div>
+  <button class="btn" id="victoryRetryBtn">PLAY AGAIN</button>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const PLANETS = [
+  { name: 'ЗЕМЛЯ', g: 0.6, gReal: 9.8, color: '#2e8b57', bg: '#0a1a2a', fact: '🌍 Земля: g ≈ 9.8 м/с²', emoji: '🌍' },
+  { name: 'ЛУНА', g: 0.15, gReal: 1.62, color: '#aaaaaa', bg: '#050510', fact: '🌙 Луна: g ≈ 1.62 м/с² — в 6 раз меньше!', emoji: '🌙' },
+  { name: 'МАРС', g: 0.35, gReal: 3.7, color: '#cd5c5c', bg: '#2a0a0a', fact: '🔴 Марс: g ≈ 3.7 м/с² — 38% от земной', emoji: '🔴' },
+  { name: 'ЮПИТЕР', g: 1.2, gReal: 24.8, color: '#d2691e', bg: '#2a1a0a', fact: '🟠 Юпитер: g ≈ 24.8 м/с² — в 2.5 раза больше!', emoji: '🟠' }
+];
+
+const POINTS_PER_PLANET = 500; // Уменьшено с 1500 до 500
+
+let state = {
+  running: false, score: 0, speed: 6, planetIndex: 0,
+  player: { x: 100, y: 0, vy: 0, w: 40, h: 40, grounded: false },
+  platforms: [], coins: [], particles: [],
+  lastPlanetChangeScore: 0,
+  visitedPlanets: [], // Отслеживаем пройденные планеты
+  allPlanetsCompleted: false
+};
+
+let factTimeout = null;
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function doJump() {
+  if (!state.running) return;
+  if (state.player.grounded) {
+    const jumpPower = -16 * Math.sqrt(PLANETS[state.planetIndex].g / 0.6);
+    state.player.vy = jumpPower;
+    state.player.grounded = false;
+    createParticles(state.player.x + 20, state.player.y + 40, 10, '#fff');
+    
+    const ind = document.getElementById('jumpIndicator');
+    ind.classList.add('active');
+    setTimeout(() => ind.classList.remove('active'), 200);
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32 || e.code === 'Space') {
+    e.preventDefault();
+    doJump();
+  }
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    doJump();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.key === ' ' || e.keyCode === 32) {
+    doJump();
+  }
+});
+
+window.addEventListener('mousedown', (e) => {
+  if (e.target.tagName === 'BUTTON') return;
+  doJump();
+});
+
+window.addEventListener('touchstart', (e) => {
+  if (e.target.tagName === 'BUTTON') return;
+  e.preventDefault();
+  doJump();
+}, { passive: false });
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('retryBtn').addEventListener('click', resetGame);
+document.getElementById('victoryRetryBtn').addEventListener('click', resetGame);
+
+function startGame() {
+  document.getElementById('startScreen').classList.add('hidden');
+  resetState();
+  state.running = true;
+  loop();
+}
+
+function resetState() {
+  state.score = 0; 
+  state.speed = 6; 
+  state.planetIndex = 0;
+  state.lastPlanetChangeScore = 0;
+  state.visitedPlanets = [];
+  state.allPlanetsCompleted = false;
+  state.player.x = 100;
+  state.player.vy = 0;
+  state.player.grounded = false;
+  state.platforms = []; 
+  state.coins = []; 
+  state.particles = [];
+  
+  const groundY = canvas.height - 100;
+  state.platforms.push({ x: 0, y: groundY, w: canvas.width * 2, h: 100 });
+  
+  for(let i=1; i<6; i++) addPlatform(i * 300);
+  
+  state.player.y = groundY - state.player.h;
+  state.player.grounded = true;
+  
+  updateUI();
+  changePlanet(true);
+}
+
+function resetGame() {
+  document.getElementById('endScreen').classList.add('hidden');
+  document.getElementById('victoryScreen').classList.add('hidden');
+  startGame();
+}
+
+function showFact(text) {
+  const el = document.getElementById('factPopup');
+  if (factTimeout) {
+    clearTimeout(factTimeout);
+    factTimeout = null;
+  }
+  el.classList.remove('visible');
+  setTimeout(() => {
+    el.textContent = text;
+    el.classList.add('visible');
+  }, 100);
+  factTimeout = setTimeout(() => {
+    el.classList.remove('visible');
+    factTimeout = null;
+  }, 3000);
+}
+
+function changePlanet(instant = false) {
+  // Выбираем следующую непройденную планету
+  let availablePlanets = PLANETS.map((_, i) => i).filter(i => !state.visitedPlanets.includes(i));
+  
+  if (availablePlanets.length === 0) {
+    // Все планеты пройдены!
+    state.allPlanetsCompleted = true;
+    victory();
+    return;
+  }
+  
+  // Случайно выбираем из доступных
+  let newIndex = availablePlanets[Math.floor(Math.random() * availablePlanets.length)];
+  state.planetIndex = newIndex;
+  state.visitedPlanets.push(newIndex);
+  
+  const p = PLANETS[state.planetIndex];
+  document.getElementById('pName').textContent = p.name;
+  document.getElementById('gVal').textContent = p.gReal.toFixed(2); 
+  
+  if (!instant) {
+    showFact(p.fact);
+    createParticles(canvas.width/2, canvas.height/2, 50, p.color);
+  }
+  
+  updatePlanetDots();
+}
+
+function updatePlanetDots() {
+  const dots = document.querySelectorAll('.planet-dot');
+  dots.forEach((dot, i) => {
+    dot.classList.remove('active', 'completed');
+    if (state.visitedPlanets.includes(i)) {
+      dot.classList.add('completed');
+    }
+    if (i === state.planetIndex) {
+      dot.classList.add('active');
+    }
+  });
+}
+
+function addPlatform(xOffset) {
+  const w = 200 + Math.random() * 150;
+  const h = 20;
+  const lastY = state.platforms.length > 0 ? state.platforms[state.platforms.length-1].y : canvas.height - 100;
+  const y = Math.max(100, Math.min(canvas.height - 150, lastY + (Math.random() - 0.5) * 150));
+  
+  state.platforms.push({ x: xOffset || canvas.width, y, w, h });
+  
+  if (Math.random() > 0.3) {
+    state.coins.push({ x: (xOffset || canvas.width) + w/2, y: y - 60, r: 15, collected: false });
+  }
+}
+
+function update() {
+  if (!state.running) return;
+
+  const currentPlanet = PLANETS[state.planetIndex];
+  
+  state.player.vy += currentPlanet.g; 
+  state.player.y += state.player.vy;
+  
+  state.platforms.forEach(p => p.x -= state.speed);
+  state.coins.forEach(c => c.x -= state.speed);
+  
+  const lastP = state.platforms[state.platforms.length-1];
+  if (lastP.x < canvas.width - 300) {
+    addPlatform();
+  }
+  
+  // Смена планеты каждые 500 очков
+  const threshold = Math.floor(state.score / POINTS_PER_PLANET);
+  const lastThreshold = Math.floor(state.lastPlanetChangeScore / POINTS_PER_PLANET);
+  if (threshold > lastThreshold && state.score > 0) {
+    changePlanet();
+    state.lastPlanetChangeScore = state.score;
+  }
+
+  state.player.grounded = false;
+  for (let p of state.platforms) {
+    if (state.player.x + state.player.w > p.x && state.player.x < p.x + p.w) {
+      if (state.player.y + state.player.h >= p.y && 
+          state.player.y + state.player.h <= p.y + p.h + 15 && 
+          state.player.vy >= 0) {
+        
+        state.player.grounded = true;
+        state.player.vy = 0;
+        state.player.y = p.y - state.player.h;
+        break;
+      }
+    }
+  }
+
+  state.coins.forEach(c => {
+    if (!c.collected) {
+      const dx = state.player.x + 20 - c.x;
+      const dy = state.player.y + 20 - c.y;
+      if (Math.sqrt(dx*dx + dy*dy) < 40) {
+        c.collected = true;
+        state.score += 100;
+        createParticles(c.x, c.y, 15, '#ffd700');
+        updateUI();
+      }
+    }
+  });
+
+  state.platforms = state.platforms.filter(p => p.x + p.w > -100);
+  state.coins = state.coins.filter(c => c.x > -50);
+
+  if (state.player.y > canvas.height + 100) gameOver();
+}
+
+function draw() {
+  const p = PLANETS[state.planetIndex];
+  
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#fff';
+  for(let i=0; i<30; i++) {
+    ctx.fillRect((i*137 + Date.now()*0.02) % canvas.width, (i*241) % canvas.height, 2, 2);
+  }
+
+  ctx.fillStyle = p.color;
+  ctx.shadowBlur = 15; 
+  ctx.shadowColor = p.color;
+  state.platforms.forEach(pl => {
+    ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.fillRect(pl.x, pl.y, pl.w, 5);
+    ctx.fillStyle = p.color;
+  });
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = '#ffd700';
+  state.coins.forEach(c => {
+    if(!c.collected) {
+      ctx.beginPath(); 
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI*2); 
+      ctx.fill();
+      ctx.fillStyle = '#000'; 
+      ctx.font = 'bold 10px Arial'; 
+      ctx.fillText('kg', c.x-8, c.y+4);
+      ctx.fillStyle = '#ffd700';
+    }
+  });
+
+  ctx.save();
+  ctx.translate(state.player.x + 20, state.player.y + 20);
+  if (!state.player.grounded) ctx.rotate(state.player.vy * 0.05);
+  
+  ctx.fillStyle = '#0ff';
+  ctx.shadowBlur = 20; 
+  ctx.shadowColor = '#0ff';
+  ctx.fillRect(-20, -20, 40, 40);
+  
+  ctx.fillStyle = '#000';
+  ctx.fillRect(-10, -5, 8, 8); 
+  ctx.fillRect(2, -5, 8, 8);
+  ctx.restore();
+
+  state.particles.forEach((part, i) => {
+    part.x += part.vx; 
+    part.y += part.vy; 
+    part.life--;
+    ctx.fillStyle = part.c; 
+    ctx.globalAlpha = part.life / 30;
+    ctx.fillRect(part.x, part.y, 4, 4);
+    if(part.life <= 0) state.particles.splice(i, 1);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function loop() {
+  if (!state.running) return;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function gameOver() {
+  state.running = false;
+  document.getElementById('endScreen').classList.remove('hidden');
+  
+  const massKg = state.score / 100;
+  const forceEarth = (massKg * 9.8).toFixed(1);
+  const forceCurrent = (massKg * PLANETS[state.planetIndex].gReal).toFixed(1);
+  
+  document.getElementById('finalScore').textContent = massKg + ' кг';
+  document.getElementById('finalForce').textContent = 
+    `Fтяж на Земле: ${forceEarth} Н | На ${PLANETS[state.planetIndex].name}: ${forceCurrent} Н`;
+  document.getElementById('finalHint').textContent = 'Fтяж = m · g — масса та же, сила разная!';
+  
+  const memes = ["L + Ratio + No Gravity", "Wasted by Newton", "Skill Issue detected", "Mission Failed"];
+  document.getElementById('endMeme').textContent = memes[Math.floor(Math.random() * memes.length)];
+}
+
+function victory() {
+  state.running = false;
+  document.getElementById('victoryScreen').classList.remove('hidden');
+  
+  const massKg = state.score / 100;
+  const forceEarth = (massKg * 9.8).toFixed(1);
+  
+  document.getElementById('victoryScore').textContent = massKg + ' кг';
+  document.getElementById('victoryForce').textContent = forceEarth + ' Н';
+  
+  const victoryMemes = [
+    "Ты — настоящий космический исследователь! 🚀",
+    "GIGACHAD уровня! Все планеты покорены! 🏆",
+    "Sigma gravity master! 🌌",
+    "No cap, ты прошёл все 4 планеты! 🔥"
+  ];
+  document.getElementById('victoryMeme').textContent = victoryMemes[Math.floor(Math.random() * victoryMemes.length)];
+}
+
+function updateUI() {
+  document.getElementById('scoreVal').textContent = state.score;
+}
+
+function createParticles(x, y, count, color) {
+  for(let i=0; i<count; i++) {
+    state.particles.push({
+      x, y, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10, life: 30, c: color
+    });
+  }
+}
+</script>
+</body>
+</html>
